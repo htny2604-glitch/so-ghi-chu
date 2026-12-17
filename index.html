@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <!-- Giúp trang hiển thị đúng kích thước trên điện thoại -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sổ ghi chú</title>
+
+  <style>
+    /* =========================================================
+       1. BẢNG MÀU — chế độ sáng (đổi ở đây là đổi cả trang)
+       ========================================================= */
+    :root {
+      --nen: #E6ECFF;          /* nền trang: xanh oải hương nhạt */
+      --giay: #FFFFFF;         /* nền các ô, nút */
+      --muc: #1E1B4B;          /* màu chữ chính */
+      --vien: #1E1B4B;         /* màu viền */
+      --bong: #1E1B4B;         /* màu bóng đổ */
+      --mo: #6B6790;           /* chữ phụ, chữ mờ */
+      --nhan-manh: #FFD84D;    /* vàng: nút chính, mục đang chọn */
+      --do: #E5484D;           /* đỏ: xoá */
+      /* 6 màu nền cho ghi chú */
+      --c0: #FFFFFF; --c1: #FFF1A8; --c2: #FFD3DA;
+      --c3: #C9F2D9; --c4: #CFE3FF; --c5: #E3D7FF;
+      --font: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      color-scheme: light;
+    }
+
+    /* Chế độ tối: chỉ cần đổi lại các biến màu */
+    [data-che-do="toi"] {
+      --nen: #16142E;
+      --giay: #24214A;
+      --muc: #F1EFFF;
+      --vien: #8C86C9;
+      --bong: #000000;
+      --mo: #A9A5CC;
+      --c0: #24214A; --c1: #4A4220; --c2: #4D2A33;
+      --c3: #1F4535; --c4: #223B5E; --c5: #3A2E63;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; }
+    body { font-family: var(--font); background: var(--nen); color: var(--muc); }
+    body.khoa-cuon { overflow: hidden; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 3px solid #5B8DEF; outline-offset: 2px; }
+    [hidden] { display: none !important; }
+
+    /* =========================================================
+       2. BỐ CỤC CHÍNH: thanh bên trái + vùng ghi chú bên phải
+       ========================================================= */
+    .khung { display: grid; grid-template-columns: 264px 1fr; min-height: 100vh; }
+
+    .thanh-ben {
+      position: sticky; top: 0;
+      height: 100vh; overflow-y: auto;
+      padding: 24px 14px;
+      display: flex; flex-direction: column; gap: 2px;
+      border-right: 3px solid var(--vien);
+      background: var(--nen);
+    }
+    .logo { font-size: 1.5rem; font-weight: 800; padding: 0 12px 18px; letter-spacing: -0.01em; }
+
+    /* Một mục trong thanh bên */
+    .muc {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 10px 12px;
+      border: 2.5px solid transparent; border-radius: 12px;
+      background: none; text-align: left; font-weight: 600;
+    }
+    .muc:hover { border-color: var(--vien); }
+    .muc.dang-chon { background: var(--nhan-manh); color: #1E1B4B; border-color: var(--vien); }
+    .muc .ten { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .muc .so { margin-left: auto; font-size: 0.85rem; opacity: 0.7; }
+
+    .tieu-de-nhom {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.85rem; font-weight: 700; color: var(--mo);
+      padding: 18px 12px 6px;
+    }
+    .nut-nho { background: none; border: none; color: var(--mo); font-weight: 700; font-size: 0.85rem; padding: 2px 6px; border-radius: 8px; }
+    .nut-nho:hover { color: var(--muc); }
+
+    .dong-nhan { display: flex; align-items: center; }
+    .dong-nhan .muc { flex: 1; min-width: 0; }
+    .xoa-nhan { background: none; border: none; color: var(--mo); padding: 6px 8px; border-radius: 8px; visibility: hidden; }
+    .dong-nhan:hover .xoa-nhan, .xoa-nhan:focus-visible { visibility: visible; }
+    .xoa-nhan:hover { color: var(--do); }
+    @media (hover: none) { .xoa-nhan { visibility: visible; } }
+
+    .o-them-nhan {
+      margin: 4px 0; padding: 9px 12px; width: 100%;
+      font-size: 1rem;
+      border: 2.5px solid var(--vien); border-radius: 12px;
+      background: var(--giay); outline: none;
+    }
+    .cach-tren { margin-top: 14px; }
+
+    .cuoi-thanh-ben { margin-top: auto; padding-top: 18px; display: flex; flex-direction: column; gap: 2px; }
+    .bo-nho { padding: 10px 12px 0; font-size: 0.82rem; color: var(--mo); }
+    .bo-nho .thanh { height: 8px; margin-top: 6px; border: 2px solid var(--vien); border-radius: 99px; overflow: hidden; background: var(--giay); }
+    .bo-nho .day { height: 100%; width: 0; background: #4ECDC4; transition: width 0.3s; }
+    .bo-nho.sap-day .day { background: var(--do); }
+    .bo-nho.sap-day { color: var(--do); font-weight: 700; }
+
+    /* Vùng bên phải */
+    .noi-dung-chinh { padding: 24px 32px 110px; min-width: 0; }
+
+    .thanh-tren { display: flex; gap: 10px; align-items: center; margin-bottom: 28px; }
+    .nut-menu { display: none !important; }
+    .o-tim {
+      flex: 1; min-width: 0; max-width: 560px;
+      display: flex; align-items: center; gap: 8px;
+      padding: 0 14px;
+      background: var(--giay);
+      border: 2.5px solid var(--vien); border-radius: 14px;
+    }
+    .o-tim input { flex: 1; min-width: 0; padding: 11px 0; border: none; background: none; outline: none; font-size: 1rem; }
+    .o-tim:focus-within { box-shadow: 0 0 0 4px rgba(91, 141, 239, 0.35); }
+    .khoang-trong { flex: 1; }
+
+    .nut-vuong {
+      width: 46px; height: 46px; flex-shrink: 0;
+      display: grid; place-items: center;
+      background: var(--giay);
+      border: 2.5px solid var(--vien); border-radius: 14px;
+      font-size: 1.1rem;
+    }
+
+    /* Nút chính màu vàng, có bóng đổ cứng, bấm vào thì "lún" xuống */
+    .nut-chinh {
+      padding: 11px 18px;
+      background: var(--nhan-manh); color: #1E1B4B;
+      border: 2.5px solid var(--vien); border-radius: 12px;
+      box-shadow: 3px 3px 0 var(--bong);
+      font-weight: 800; white-space: nowrap;
+      transition: transform 0.08s, box-shadow 0.08s;
+    }
+    .nut-chinh:active { transform: translate(3px, 3px); box-shadow: none; }
+    .nut-chinh.nut-nguy { background: var(--do); color: #fff; }
+
+    .nut-phu {
+      padding: 10px 16px;
+      background: var(--giay);
+      border: 2.5px solid var(--vien); border-radius: 12px;
+      font-weight: 700; white-space: nowrap;
+    }
+    .nut-phu:hover { background: var(--nen); }
+
+    .dau-trang { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+    .dau-trang h1 { font-size: 2rem; font-weight: 800; letter-spacing: -0.01em; word-break: break-word; }
+    .loi-nhac { color: var(--mo); font-size: 0.92rem; margin-bottom: 18px; }
+
+    /* =========================================================
+       3. THẺ GHI CHÚ (dạng lưới kiểu "gạch xếp" và dạng danh sách)
+       ========================================================= */
+    .ten-nhom { font-size: 0.95rem; font-weight: 700; color: var(--mo); margin: 14px 0 12px; }
+    .luoi { columns: 240px; column-gap: 18px; }
+    .luoi.dang-danh-sach { columns: 1; max-width: 720px; }
+
+    .the-gc {
+      position: relative;
+      break-inside: avoid;
+      margin-bottom: 18px;
+      padding: 16px;
+      background: var(--c0);
+      border: 2.5px solid var(--vien); border-radius: 16px;
+      box-shadow: 5px 5px 0 var(--bong);
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .the-gc:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--bong); }
+    .the-gc.trong-rac { cursor: default; }
+    .the-gc.trong-rac:hover { transform: none; box-shadow: 5px 5px 0 var(--bong); }
+    .the-gc h3 { font-size: 1.1rem; font-weight: 800; margin-bottom: 6px; padding-right: 34px; word-break: break-word; }
+
+    .xem-truoc {
+      max-height: 240px; overflow: hidden;
+      font-size: 0.95rem; line-height: 1.5;
+      word-break: break-word;
+      pointer-events: none;   /* xem trước thì không bấm được bên trong */
+    }
+    .xem-truoc.rong { color: var(--mo); font-style: italic; }
+
+    .chan-the { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; font-size: 0.8rem; color: var(--mo); }
+    .chip { padding: 2px 10px; border: 2px solid var(--vien); border-radius: 99px; font-weight: 700; font-size: 0.78rem; color: var(--muc); }
+
+    .nut-ghim-the {
+      position: absolute; top: 10px; right: 10px;
+      width: 34px; height: 34px;
+      background: none; border: none; border-radius: 10px;
+      font-size: 1.05rem; opacity: 0.3;
+    }
+    .the-gc:hover .nut-ghim-the, .nut-ghim-the:focus-visible, .nut-ghim-the.da-ghim { opacity: 1; }
+    @media (hover: none) { .nut-ghim-the { opacity: 0.6; } }
+
+    .hang-rac { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .hang-rac button { padding: 7px 12px; font-size: 0.88rem; }
+
+    /* Màn hình khi chưa có ghi chú */
+    .man-trong {
+      max-width: 560px;
+      padding: 48px 24px;
+      text-align: center; color: var(--mo);
+      border: 2.5px dashed var(--vien); border-radius: 18px;
+    }
+    .man-trong .bieu-tuong { font-size: 2.6rem; }
+    .man-trong p { margin: 10px 0 18px; font-weight: 600; line-height: 1.5; }
+
+    /* =========================================================
+       4. KIỂU CHỮ BÊN TRONG GHI CHÚ (dùng chung cho thẻ và khung soạn)
+       ========================================================= */
+    .van-ban h2 { font-size: 1.3rem; font-weight: 800; margin: 0.4em 0 0.2em; }
+    .van-ban ul { padding-left: 1.4em; margin: 0.3em 0; }
+    .van-ban img { display: block; max-width: 100%; height: auto; margin: 8px 0; border-radius: 10px; }
+
+    /* Dòng việc cần làm trong ghi chú */
+    .van-ban .viec { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0; }
+    .van-ban .o-tich {
+      flex-shrink: 0;
+      width: 20px; height: 20px; margin-top: 3px;
+      border: 2.5px solid var(--vien); border-radius: 6px;
+      background: var(--giay) center / 13px no-repeat;
+      cursor: pointer; user-select: none;
+    }
+    .van-ban .viec[data-xong="1"] { text-decoration: line-through; color: var(--mo); }
+    .van-ban .viec[data-xong="1"] .o-tich {
+      background-color: #4ECDC4;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5' fill='none' stroke='%231E1B4B' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+
+    /* Khối chữ ký: luôn nền trắng để mực nhìn rõ cả ở chế độ tối */
+    .van-ban .chu-ky {
+      display: inline-block;
+      margin: 8px 0; padding: 10px 16px 8px;
+      background: #fff;
+      border: 2px dashed #8C86C9; border-radius: 12px;
+    }
+    .van-ban .chu-ky img { margin: 0; max-height: 120px; width: auto; border-radius: 0; }
+    .van-ban .chu-ky span {
+      display: block; margin-top: 4px; padding-top: 4px;
+      border-top: 1.5px solid #1E1B4B;
+      font-size: 0.78rem; color: #6B6790;
+    }
+
+    /* =========================================================
+       5. HỘP THOẠI (soạn ghi chú, ký tên, xác nhận)
+       ========================================================= */
+    .lop-phu {
+      position: fixed; inset: 0; z-index: 50;
+      display: none; align-items: center; justify-content: center;
+      padding: 24px;
+      background: rgba(20, 18, 45, 0.45);
+    }
+    .lop-phu.mo { display: flex; animation: mo-dan 0.18s ease; }
+    #lopKy { z-index: 60; }
+    #lopXacNhan { z-index: 70; }
+    @keyframes mo-dan { from { opacity: 0; } }
+
+    .hop {
+      width: 100%;
+      max-height: calc(100vh - 48px);
+      display: flex; flex-direction: column;
+      padding: 22px;
+      background: var(--giay); color: var(--muc);
+      border: 3px solid var(--vien); border-radius: 22px;
+      box-shadow: 8px 8px 0 var(--bong);
+      animation: phong-to 0.22s ease;
+    }
+    @keyframes phong-to { from { transform: scale(0.96); opacity: 0; } }
+    .hop h2 { font-size: 1.35rem; font-weight: 800; }
+    .dau-hop { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .nut-hop { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+
+    .nut-icon {
+      width: 42px; height: 42px; flex-shrink: 0;
+      display: grid; place-items: center;
+      background: none;
+      border: 2.5px solid transparent; border-radius: 12px;
+      font-size: 1.15rem;
+    }
+    .nut-icon:hover { border-color: var(--vien); }
+
+    /* --- Khung soạn ghi chú --- */
+    .hop-soan { max-width: 740px; padding: 0; overflow: hidden; background: var(--c0); }
+    .dau-soan { display: flex; align-items: center; gap: 8px; padding: 16px 16px 6px 22px; }
+    .o-tieu-de {
+      flex: 1; min-width: 0;
+      border: none; background: none; outline: none;
+      font-size: 1.5rem; font-weight: 800;
+    }
+    .o-tieu-de::placeholder { color: var(--mo); }
+    #nutGhimSoan { opacity: 0.45; }
+    #nutGhimSoan.da-ghim { opacity: 1; background: var(--nhan-manh); border-color: var(--vien); }
+
+    .cong-cu { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 16px 10px; border-bottom: 2.5px solid var(--vien); }
+    .cong-cu button {
+      padding: 6px 11px;
+      background: none;
+      border: 2px solid transparent; border-radius: 10px;
+      font-weight: 700; white-space: nowrap;
+    }
+    .cong-cu button:hover { border-color: var(--vien); background: var(--giay); }
+
+    .trinh-soan {
+      flex: 1; overflow-y: auto;
+      min-height: 240px;
+      padding: 18px 22px;
+      outline: none;
+      font-size: 1.05rem; line-height: 1.6;
+      word-break: break-word;
+    }
+    .trinh-soan:empty::before { content: attr(data-goi-y); color: var(--mo); pointer-events: none; }
+
+    .chan-soan { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-top: 2.5px solid var(--vien); }
+    .chan-soan .hang { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .bang-mau { display: flex; gap: 6px; }
+    .cham-mau {
+      width: 28px; height: 28px;
+      border: 2.5px solid var(--vien); border-radius: 50%;
+      font-size: 0.85rem; font-weight: 800;
+    }
+    .ds-chip { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-nhan {
+      padding: 4px 12px;
+      background: transparent;
+      border: 2px solid var(--vien); border-radius: 99px;
+      font-size: 0.85rem; font-weight: 700;
+    }
+    .chip-nhan.co { background: var(--nhan-manh); color: #1E1B4B; }
+    .thong-tin-soan { font-size: 0.85rem; color: var(--mo); }
+    .nut-xoa-gc { margin-left: auto; padding: 7px 12px; background: none; border: 2px solid transparent; border-radius: 10px; font-weight: 700; color: var(--mo); }
+    .nut-xoa-gc:hover { color: var(--do); border-color: var(--do); }
+
+    /* --- Khung ký tên --- */
+    .hop-ky { max-width: 580px; }
+    .khung-ky {
+      position: relative;
+      height: 230px; margin: 14px 0 12px;
+      background: #fff;
+      border: 2.5px dashed #8C86C9; border-radius: 14px;
+      overflow: hidden;
+    }
+    .khung-ky canvas { position: relative; z-index: 1; display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+    .duong-ky { position: absolute; left: 24px; right: 24px; top: 72%; border-top: 2px solid #D5D2EA; }
+    .duong-ky::before { content: "✕"; position: absolute; left: -2px; top: -26px; color: #B9B5D9; font-weight: 800; }
+    .tuy-chon-ky { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .mau-muc { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.9rem; }
+    .mau-muc button { width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; }
+    .mau-muc button.dang-chon { border-color: var(--nhan-manh); box-shadow: 0 0 0 2px var(--vien); }
+    .do-day { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.9rem; }
+    .do-day input { accent-color: #4ECDC4; }
+    .luu-mau { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 0.92rem; cursor: pointer; }
+    .luu-mau input { width: 18px; height: 18px; accent-color: #4ECDC4; }
+    #nutDungMau { display: flex; align-items: center; gap: 8px; }
+    #nutDungMau img { height: 26px; background: #fff; border-radius: 4px; }
+
+    /* --- Hộp xác nhận --- */
+    .hop-xn { max-width: 440px; }
+    .hop-xn p { margin-top: 10px; line-height: 1.55; color: var(--mo); }
+
+    /* =========================================================
+       6. THÔNG BÁO NHỎ (toast) VÀ NÚT "+" NỔI
+       ========================================================= */
+    .thong-bao {
+      position: fixed; left: 50%; bottom: 24px; z-index: 100;
+      display: flex; align-items: center; gap: 14px;
+      max-width: calc(100% - 32px);
+      padding: 12px 16px;
+      background: var(--muc); color: var(--nen);
+      border-radius: 14px;
+      box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.25);
+      font-weight: 600;
+      transform: translate(-50%, 200%);
+      visibility: hidden;
+      transition: transform 0.25s, visibility 0.25s;
+    }
+    .thong-bao.hien { transform: translate(-50%, 0); visibility: visible; }
+    .thong-bao button { padding: 6px 12px; background: var(--nhan-manh); color: #1E1B4B; border: none; border-radius: 8px; font-weight: 800; }
+
+    .nut-noi {
+      display: none;
+      position: fixed; right: 20px; bottom: 20px; z-index: 30;
+      width: 62px; height: 62px;
+      place-items: center;
+      background: var(--nhan-manh); color: #1E1B4B;
+      border: 3px solid var(--vien); border-radius: 50%;
+      box-shadow: 4px 4px 0 var(--bong);
+      font-size: 2rem; font-weight: 800; line-height: 1;
+    }
+    .nut-noi:active { transform: translate(3px, 3px); box-shadow: none; }
+
+    .man-che { display: none; }
+
+    /* =========================================================
+       7. ĐIỆN THOẠI VÀ MÀN HÌNH NHỎ
+       ========================================================= */
+    @media (max-width: 820px) {
+      .khung { grid-template-columns: 1fr; }
+
+      /* Thanh bên trượt ra từ bên trái khi bấm nút ☰ */
+      .thanh-ben {
+        position: fixed; left: 0; top: 0; z-index: 40;
+        width: 280px;
+        transform: translateX(-105%);
+        transition: transform 0.25s ease;
+      }
+      .thanh-ben.mo { transform: none; box-shadow: 6px 0 0 var(--bong); }
+      .man-che.mo { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(20, 18, 45, 0.45); }
+
+      .nut-menu { display: grid !important; }
+      .an-tren-dt { display: none !important; }
+      .nut-noi { display: grid; }
+      .noi-dung-chinh { padding: 16px 16px 110px; }
+      .thanh-tren { margin-bottom: 20px; }
+      .dau-trang h1 { font-size: 1.6rem; }
+      .luoi { columns: 2 150px; column-gap: 12px; }
+      .the-gc { margin-bottom: 12px; padding: 14px; box-shadow: 4px 4px 0 var(--bong); }
+      .thong-bao { bottom: 96px; }
+
+      /* Khung soạn ghi chú chiếm toàn màn hình */
+      #lopSoan { padding: 0; }
+      .hop-soan { max-width: none; max-height: none; height: 100%; border: none; border-radius: 0; box-shadow: none; }
+      .cong-cu { flex-wrap: nowrap; overflow-x: auto; }
+      .lop-phu { padding: 14px; }
+      .hop { box-shadow: 5px 5px 0 var(--bong); }
+    }
+
+    /* Tắt hiệu ứng chuyển động nếu người dùng chọn "giảm chuyển động" */
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- =========================================================
+       PHẦN GIAO DIỆN (HTML)
+       ========================================================= -->
+  <div class="khung">
+
+    <!-- Thanh bên trái -->
+    <aside class="thanh-ben" id="thanhBen" aria-label="Danh mục">
+      <div class="logo">📒 Sổ ghi chú</div>
+      <nav id="dsMucChinh"></nav>
+
+      <div class="tieu-de-nhom">
+        <span>Nhãn</span>
+        <button class="nut-nho" id="nutThemNhan">+ Thêm nhãn</button>
+      </div>
+      <input class="o-them-nhan" id="oThemNhan" placeholder="Tên nhãn, rồi nhấn Enter" maxlength="30" hidden>
+      <div id="dsNhan"></div>
+
+      <div id="dsThungRac" class="cach-tren"></div>
+
+      <div class="cuoi-thanh-ben">
+        <button class="muc" id="nutXuat"><span>💾</span><span class="ten">Xuất dữ liệu</span></button>
+        <button class="muc" id="nutNhap"><span>📂</span><span class="ten">Nhập dữ liệu</span></button>
+        <input type="file" id="oNhapFile" accept=".json,application/json" hidden>
+        <div class="bo-nho" id="boNho">
+          <span id="chuBoNho">Bộ nhớ đã dùng 0%</span>
+          <div class="thanh"><div class="day" id="dayBoNho"></div></div>
+        </div>
+      </div>
+    </aside>
+    <div class="man-che" id="manChe"></div>
+
+    <!-- Vùng bên phải -->
+    <main class="noi-dung-chinh">
+      <header class="thanh-tren">
+        <button class="nut-vuong nut-menu" id="nutMenu" aria-label="Mở danh mục">☰</button>
+        <label class="o-tim">
+          <span aria-hidden="true">🔍</span>
+          <input id="oTim" type="search" placeholder="Tìm ghi chú" aria-label="Tìm ghi chú">
+        </label>
+        <div class="khoang-trong an-tren-dt"></div>
+        <button class="nut-vuong" id="nutKieuXem"></button>
+        <button class="nut-vuong" id="nutCheDo"></button>
+        <button class="nut-chinh an-tren-dt" id="nutMoi" title="Phím tắt: N">+ Ghi chú mới</button>
+      </header>
+
+      <div class="dau-trang">
+        <h1 id="tieuDeTrang"></h1>
+        <button class="nut-phu" id="nutDonRac" hidden>Dọn sạch thùng rác</button>
+      </div>
+      <p class="loi-nhac" id="nhacThungRac" hidden>Ghi chú trong thùng rác sẽ tự xoá vĩnh viễn sau 30 ngày.</p>
+      <div id="vungGhiChu"></div>
+    </main>
+  </div>
+
+  <button class="nut-noi" id="nutNoi" aria-label="Tạo ghi chú mới">+</button>
+
+  <!-- Khung soạn ghi chú -->
+  <div class="lop-phu" id="lopSoan">
+    <div class="hop hop-soan" id="hopSoan" role="dialog" aria-modal="true" aria-label="Soạn ghi chú">
+      <div class="dau-soan">
+        <input id="oTieuDe" class="o-tieu-de" placeholder="Tiêu đề" maxlength="200" aria-label="Tiêu đề">
+        <button class="nut-icon" id="nutGhimSoan" title="Ghim lên đầu" aria-label="Ghim ghi chú">📌</button>
+        <button class="nut-chinh" id="nutXong" title="Phím tắt: Esc">Xong</button>
+      </div>
+
+      <div class="cong-cu" role="toolbar" aria-label="Định dạng">
+        <button data-lenh="dam" title="In đậm (Ctrl+B)"><b>B</b></button>
+        <button data-lenh="nghieng" title="In nghiêng (Ctrl+I)"><i>I</i></button>
+        <button data-lenh="gach" title="Gạch chân (Ctrl+U)"><u>U</u></button>
+        <button data-lenh="tieuDe" title="Tiêu đề lớn">H</button>
+        <button data-lenh="dauDong" title="Danh sách gạch đầu dòng">• Đầu dòng</button>
+        <button data-lenh="viec" title="Danh sách việc cần làm">☑ Việc</button>
+        <button data-lenh="anh" title="Chèn ảnh">🖼️ Ảnh</button>
+        <button data-lenh="kyTen" title="Ký tên">✍️ Ký tên</button>
+        <input type="file" id="chonAnh" accept="image/*" multiple hidden>
+      </div>
+
+      <div class="trinh-soan van-ban" id="trinhSoan" contenteditable="true"
+           data-goi-y="Viết ghi chú ở đây..." aria-label="Nội dung ghi chú"></div>
+
+      <div class="chan-soan">
+        <div class="hang">
+          <div class="bang-mau" id="bangMau"></div>
+          <div class="ds-chip" id="chipNhanSoan"></div>
+        </div>
+        <div class="hang">
+          <span class="thong-tin-soan" id="demChu"></span>
+          <span class="thong-tin-soan" id="suaLuc"></span>
+          <button class="nut-xoa-gc" id="nutXoaGC">🗑️ Xoá ghi chú</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Khung ký tên -->
+  <div class="lop-phu" id="lopKy">
+    <div class="hop hop-ky" role="dialog" aria-modal="true" aria-labelledby="tieuDeKy">
+      <div class="dau-hop">
+        <h2 id="tieuDeKy">Ký tên</h2>
+        <button class="nut-icon" id="nutDongKy" aria-label="Đóng">✕</button>
+      </div>
+      <p class="loi-nhac" style="margin:0">Ký bằng chuột, bút cảm ứng hoặc ngón tay vào khung trắng.</p>
+
+      <div class="khung-ky">
+        <div class="duong-ky"></div>
+        <canvas id="canvasKy"></canvas>
+      </div>
+
+      <div class="tuy-chon-ky">
+        <div class="mau-muc" id="mauMuc">
+          <span>Mực</span>
+          <button data-mau="#1E1B4B" class="dang-chon" style="background:#1E1B4B" aria-label="Mực đen"></button>
+          <button data-mau="#1F4FD1" style="background:#1F4FD1" aria-label="Mực xanh"></button>
+          <button data-mau="#C62828" style="background:#C62828" aria-label="Mực đỏ"></button>
+        </div>
+        <label class="do-day">Độ dày nét <input type="range" id="doDay" min="1" max="8" value="3"></label>
+      </div>
+
+      <label class="luu-mau"><input type="checkbox" id="luuMauKy"> Lưu làm chữ ký mẫu để lần sau chèn nhanh</label>
+
+      <div class="nut-hop">
+        <button class="nut-phu" id="nutDungMau" hidden>Dùng chữ ký mẫu <img id="anhMau" alt=""></button>
+        <button class="nut-phu" id="nutKyLai">Ký lại</button>
+        <button class="nut-chinh" id="nutChenKy">Chèn vào ghi chú</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hộp xác nhận (thay cho alert/confirm của trình duyệt) -->
+  <div class="lop-phu" id="lopXacNhan">
+    <div class="hop hop-xn" role="alertdialog" aria-modal="true" aria-labelledby="xnTieuDe" aria-describedby="xnNoiDung">
+      <h2 id="xnTieuDe"></h2>
+      <p id="xnNoiDung"></p>
+      <div class="nut-hop" id="xnNut"></div>
+    </div>
+  </div>
+
+  <!-- Thông báo nhỏ -->
+  <div class="thong-bao" id="thongBao" role="status" aria-live="polite"></div>
+
+  <script>
+    /* =========================================================
+       1. CẤU HÌNH VÀ LẤY CÁC PHẦN TỬ TRÊN TRANG
+       ========================================================= */
+    const KHOA_LUU = "so-ghi-chu-du-lieu";   // tên "ngăn kéo" cất dữ liệu
+    const GIOI_HAN_BO_NHO = 5000000;          // trình duyệt cho khoảng 5 triệu ký tự
+    const SO_MAU = 6;
+    const SO_NGAY_GIU_RAC = 30;
+    const MOT_NGAY = 24 * 60 * 60 * 1000;
+    const TEN_MAU = ["Trắng", "Vàng", "Hồng", "Xanh lá", "Xanh dương", "Tím"];
+
+    const $ = (id) => document.getElementById(id);
+    const thanhBen = $("thanhBen"), manChe = $("manChe");
+    const dsMucChinh = $("dsMucChinh"), dsNhan = $("dsNhan"), dsThungRac = $("dsThungRac");
+    const oThemNhan = $("oThemNhan"), oTim = $("oTim"), vungGhiChu = $("vungGhiChu");
+    const lopSoan = $("lopSoan"), hopSoan = $("hopSoan"), oTieuDe = $("oTieuDe"), trinhSoan = $("trinhSoan");
+    const lopKy = $("lopKy"), canvasKy = $("canvasKy"), lopXacNhan = $("lopXacNhan"), thongBao = $("thongBao");
+
+    /* =========================================================
+       2. DỮ LIỆU: ĐỌC, LÀM SẠCH VÀ LƯU (localStorage)
+       ========================================================= */
+    // Mỗi ghi chú: { id, tieuDe, noiDung (HTML), chuThuan (chữ thuần để tìm kiếm),
+    //               mau, ghim, nhan: [...], taoLuc, suaLuc, xoaLuc (null nếu chưa xoá) }
+    function duLieuMacDinh() {
+      return {
+        ghiChu: [],
+        nhan: ["Công việc", "Cá nhân", "Học tập"],
+        chuKyMau: null,
+        cheDo: window.matchMedia("(prefers-color-scheme: dark)").matches ? "toi" : "sang",
+        kieuXem: "luoi"
+      };
+    }
+
+    function taiDuLieu() {
+      try {
+        const chuoi = localStorage.getItem(KHOA_LUU);
+        if (chuoi) return Object.assign(duLieuMacDinh(), JSON.parse(chuoi));
+      } catch (loi) { /* dữ liệu hỏng hoặc không đọc được thì bắt đầu mới */ }
+      return duLieuMacDinh();
+    }
+
+    // Loại bỏ mã nguy hiểm trong nội dung (phòng khi nhập file lạ)
+    function lamSach(html) {
+      const mau = document.createElement("template");
+      mau.innerHTML = html;
+      mau.content.querySelectorAll("script,style,iframe,object,embed,link,meta,form,input,textarea,button,svg")
+        .forEach(n => n.remove());
+      mau.content.querySelectorAll("*").forEach(el => {
+        [...el.attributes].forEach(tt => {
+          const ten = tt.name.toLowerCase();
+          if (ten.startsWith("on")) el.removeAttribute(tt.name);
+          else if ((ten === "src" || ten === "href") && !/^data:image\//i.test(tt.value)) el.removeAttribute(tt.name);
+        });
+      });
+      return mau.innerHTML;
+    }
+
+    // Đảm bảo mỗi ghi chú có đủ thông tin và đúng kiểu
+    function chuanHoa(g) {
+      return {
+        id: Number(g.id) || Date.now() + Math.random(),
+        tieuDe: String(g.tieuDe || ""),
+        noiDung: lamSach(String(g.noiDung || "")),
+        chuThuan: String(g.chuThuan || ""),
+        mau: Number.isInteger(g.mau) && g.mau >= 0 && g.mau < SO_MAU ? g.mau : 0,
+        ghim: !!g.ghim,
+        nhan: Array.isArray(g.nhan) ? g.nhan.filter(x => typeof x === "string") : [],
+        taoLuc: Number(g.taoLuc) || Date.now(),
+        suaLuc: Number(g.suaLuc) || Date.now(),
+        xoaLuc: g.xoaLuc ? Number(g.xoaLuc) : null
+      };
+    }
+
+    let duLieu = taiDuLieu();
+    duLieu.ghiChu = (Array.isArray(duLieu.ghiChu) ? duLieu.ghiChu : []).map(chuanHoa);
+
+    // Tự xoá vĩnh viễn ghi chú đã nằm trong thùng rác quá 30 ngày
+    duLieu.ghiChu = duLieu.ghiChu.filter(g => !g.xoaLuc || Date.now() - g.xoaLuc < SO_NGAY_GIU_RAC * MOT_NGAY);
+
+    let daCanhBaoBoNho = false;
+    let dangBaoDay = false;
+
+    // Ghi toàn bộ dữ liệu vào trình duyệt. Trả về true nếu lưu thành công.
+    function luuDuLieu() {
+      const chuoi = JSON.stringify(duLieu);
+      try {
+        localStorage.setItem(KHOA_LUU, chuoi);
+      } catch (loi) {
+        baoBoNhoDay();
+        return false;
+      }
+      capNhatBoNho(chuoi.length);
+      return true;
+    }
+
+    function capNhatBoNho(doDai) {
+      const phanTram = Math.min(100, Math.round(doDai / GIOI_HAN_BO_NHO * 100));
+      $("chuBoNho").textContent = "Bộ nhớ đã dùng " + phanTram + "%";
+      $("dayBoNho").style.width = Math.max(2, phanTram) + "%";
+      $("boNho").classList.toggle("sap-day", phanTram >= 80);
+      if (phanTram >= 80 && !daCanhBaoBoNho) {
+        daCanhBaoBoNho = true;
+        hienThongBao("Bộ nhớ đã dùng " + phanTram + "%. Hãy xuất dữ liệu để sao lưu và xoá bớt ảnh.",
+          { nhan: "Xuất dữ liệu", chay: xuatDuLieu });
+      }
+    }
+
+    // Khi bộ nhớ đầy: báo rõ, để người dùng sao lưu ngay
+    async function baoBoNhoDay() {
+      if (dangBaoDay) return;
+      dangBaoDay = true;
+      const chon = await hoiChon(
+        "Bộ nhớ trình duyệt đã đầy",
+        "Thay đổi mới nhất CHƯA được lưu. Hãy xuất dữ liệu để sao lưu ngay, sau đó xoá bớt ảnh hoặc ghi chú cũ (nhớ dọn cả thùng rác) rồi thử lại.",
+        [{ nhan: "Để sau", giaTri: false }, { nhan: "Xuất dữ liệu ngay", giaTri: true, chinh: true }]
+      );
+      dangBaoDay = false;
+      if (chon) xuatDuLieu();
+    }
+
+    const timGC = (id) => duLieu.ghiChu.find(g => g.id === id);
+
+    /* =========================================================
+       3. TRẠNG THÁI MÀN HÌNH
+       ========================================================= */
+    let cheDoXem = "tatCa";   // "tatCa" | "ghim" | "thungRac" | "nhan:<tên nhãn>"
+    let tuKhoa = "";
+    let idDangMo = null;      // ghi chú đang mở trong khung soạn
+
+    function apDungCheDo() {
+      document.documentElement.dataset.cheDo = duLieu.cheDo;
+      const toi = duLieu.cheDo === "toi";
+      $("nutCheDo").textContent = toi ? "☀️" : "🌙";
+      $("nutCheDo").title = toi ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối";
+      $("nutCheDo").setAttribute("aria-label", $("nutCheDo").title);
+    }
+
+    function apDungKieuXem() {
+      const luoi = duLieu.kieuXem === "luoi";
+      $("nutKieuXem").textContent = luoi ? "▤" : "▦";
+      $("nutKieuXem").title = luoi ? "Xem dạng danh sách" : "Xem dạng lưới";
+      $("nutKieuXem").setAttribute("aria-label", $("nutKieuXem").title);
+    }
+
+    /* =========================================================
+       4. TIỆN ÍCH NHỎ: thời gian, bỏ dấu, thông báo, hộp xác nhận
+       ========================================================= */
+    function dinhDangNgayGio(t) {
+      const d = new Date(t);
+      return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) + ", " + d.toLocaleDateString("vi-VN");
+    }
+
+    function thoiGianTuongDoi(t) {
+      const giay = (Date.now() - t) / 1000;
+      if (giay < 60) return "vừa xong";
+      if (giay < 3600) return Math.floor(giay / 60) + " phút trước";
+      if (giay < 86400) return Math.floor(giay / 3600) + " giờ trước";
+      if (giay < 172800) return "hôm qua";
+      return new Date(t).toLocaleDateString("vi-VN");
+    }
+
+    // Bỏ dấu tiếng Việt để tìm "ghi chu" cũng ra "ghi chú"
+    function boDau(s) {
+      return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
+    }
+
+    let henGioThongBao;
+    function hienThongBao(chu, hanhDong) {
+      thongBao.innerHTML = "";
+      const s = document.createElement("span");
+      s.textContent = chu;
+      thongBao.append(s);
+      if (hanhDong) {
+        const b = document.createElement("button");
+        b.textContent = hanhDong.nhan;
+        b.onclick = () => { thongBao.classList.remove("hien"); hanhDong.chay(); };
+        thongBao.append(b);
+      }
+      thongBao.classList.add("hien");
+      clearTimeout(henGioThongBao);
+      henGioThongBao = setTimeout(() => thongBao.classList.remove("hien"), 5000);
+    }
+
+    // Hộp hỏi người dùng, trả về giá trị của nút được bấm
+    let dongHopXacNhan = null;
+    function hoiChon(tieuDe, noiDung, cacNut) {
+      return new Promise(traLoi => {
+        $("xnTieuDe").textContent = tieuDe;
+        $("xnNoiDung").textContent = noiDung;
+        const vung = $("xnNut");
+        vung.innerHTML = "";
+        const dong = (giaTri) => {
+          lopXacNhan.classList.remove("mo");
+          dongHopXacNhan = null;
+          traLoi(giaTri);
+        };
+        cacNut.forEach(n => {
+          const b = document.createElement("button");
+          b.className = n.chinh ? "nut-chinh" + (n.nguyHiem ? " nut-nguy" : "") : "nut-phu";
+          b.textContent = n.nhan;
+          b.onclick = () => dong(n.giaTri);
+          vung.append(b);
+        });
+        dongHopXacNhan = () => dong(cacNut[0].giaTri); // Esc = nút đầu tiên (thường là "Huỷ")
+        lopXacNhan.classList.add("mo");
+        vung.lastChild.focus();
+      });
+    }
+    lopXacNhan.addEventListener("mousedown", e => { if (e.target === lopXacNhan && dongHopXacNhan) dongHopXacNhan(); });
+
+    /* =========================================================
+       5. VẼ THANH BÊN (mục chính, nhãn, thùng rác)
+       ========================================================= */
+    function taoMuc(m) {
+      const nut = document.createElement("button");
+      nut.className = "muc" + (cheDoXem === m.id ? " dang-chon" : "");
+      nut.innerHTML = '<span aria-hidden="true"></span><span class="ten"></span><span class="so"></span>';
+      nut.children[0].textContent = m.icon;
+      nut.children[1].textContent = m.ten;
+      nut.children[2].textContent = m.so || "";
+      nut.onclick = () => { cheDoXem = m.id; dongThanhBen(); veTatCa(); };
+      return nut;
+    }
+
+    function veThanhBen() {
+      const conDung = duLieu.ghiChu.filter(g => !g.xoaLuc);
+
+      dsMucChinh.innerHTML = "";
+      dsMucChinh.append(
+        taoMuc({ id: "tatCa", icon: "🗒️", ten: "Tất cả ghi chú", so: conDung.length }),
+        taoMuc({ id: "ghim", icon: "📌", ten: "Đã ghim", so: conDung.filter(g => g.ghim).length })
+      );
+
+      dsNhan.innerHTML = "";
+      duLieu.nhan.forEach(ten => {
+        const dong = document.createElement("div");
+        dong.className = "dong-nhan";
+        const xoa = document.createElement("button");
+        xoa.className = "xoa-nhan";
+        xoa.textContent = "✕";
+        xoa.title = "Xoá nhãn";
+        xoa.setAttribute("aria-label", "Xoá nhãn " + ten);
+        xoa.onclick = () => xoaNhan(ten);
+        dong.append(taoMuc({ id: "nhan:" + ten, icon: "🏷️", ten, so: conDung.filter(g => g.nhan.includes(ten)).length }), xoa);
+        dsNhan.append(dong);
+      });
+
+      dsThungRac.innerHTML = "";
+      dsThungRac.append(taoMuc({ id: "thungRac", icon: "🗑️", ten: "Thùng rác", so: duLieu.ghiChu.filter(g => g.xoaLuc).length }));
+    }
+
+    function moThanhBen() { thanhBen.classList.add("mo"); manChe.classList.add("mo"); }
+    function dongThanhBen() { thanhBen.classList.remove("mo"); manChe.classList.remove("mo"); }
+    $("nutMenu").onclick = moThanhBen;
+    manChe.onclick = dongThanhBen;
+
+    // Thêm / xoá nhãn
+    $("nutThemNhan").onclick = () => { oThemNhan.hidden = false; oThemNhan.focus(); };
+    oThemNhan.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing) { themNhan(oThemNhan.value); oThemNhan.blur(); }
+      if (e.key === "Escape") { e.stopPropagation(); oThemNhan.blur(); }
+    });
+    oThemNhan.addEventListener("blur", () => { oThemNhan.value = ""; oThemNhan.hidden = true; });
+
+    function themNhan(ten) {
+      ten = ten.trim();
+      if (!ten) return;
+      if (duLieu.nhan.some(n => n.toLowerCase() === ten.toLowerCase())) {
+        hienThongBao("Nhãn “" + ten + "” đã có rồi.");
+        return;
+      }
+      duLieu.nhan.push(ten);
+      luuDuLieu();
+      veThanhBen();
+      hienThongBao("Đã thêm nhãn “" + ten + "”.");
+    }
+
+    async function xoaNhan(ten) {
+      const dongY = await hoiChon("Xoá nhãn “" + ten + "”?",
+        "Các ghi chú vẫn còn nguyên, chỉ không còn gắn nhãn này nữa.",
+        [{ nhan: "Huỷ", giaTri: false }, { nhan: "Xoá nhãn", giaTri: true, chinh: true, nguyHiem: true }]);
+      if (!dongY) return;
+      duLieu.nhan = duLieu.nhan.filter(n => n !== ten);
+      duLieu.ghiChu.forEach(g => g.nhan = g.nhan.filter(n => n !== ten));
+      if (cheDoXem === "nhan:" + ten) cheDoXem = "tatCa";
+      luuDuLieu();
+      veTatCa();
+    }
+
+    /* =========================================================
+       6. VẼ DANH SÁCH GHI CHÚ
+       ========================================================= */
+    function locGhiChu() {
+      let ds = duLieu.ghiChu;
+      if (cheDoXem === "thungRac") {
+        ds = ds.filter(g => g.xoaLuc);
+      } else {
+        ds = ds.filter(g => !g.xoaLuc);
+        if (cheDoXem === "ghim") ds = ds.filter(g => g.ghim);
+        if (cheDoXem.startsWith("nhan:")) ds = ds.filter(g => g.nhan.includes(cheDoXem.slice(5)));
+      }
+      if (tuKhoa) {
+        const k = boDau(tuKhoa);
+        ds = ds.filter(g => boDau(g.tieuDe + " " + g.chuThuan).includes(k));
+      }
+      return ds.slice().sort((a, b) => b.suaLuc - a.suaLuc);
+    }
+
+    function tenCheDo() {
+      if (cheDoXem === "ghim") return "Đã ghim";
+      if (cheDoXem === "thungRac") return "Thùng rác";
+      if (cheDoXem.startsWith("nhan:")) return "🏷️ " + cheDoXem.slice(5);
+      return "Tất cả ghi chú";
+    }
+
+    function veNoiDung() {
+      const ds = locGhiChu();
+      const laRac = cheDoXem === "thungRac";
+      $("tieuDeTrang").textContent = tenCheDo();
+      $("nhacThungRac").hidden = !laRac;
+      $("nutDonRac").hidden = !laRac || ds.length === 0;
+      vungGhiChu.innerHTML = "";
+
+      if (ds.length === 0) { vungGhiChu.append(taoManTrong()); return; }
+
+      const daGhim = ds.filter(g => g.ghim), khac = ds.filter(g => !g.ghim);
+      if (!laRac && daGhim.length && khac.length) {
+        themNhom("📌 Đã ghim", daGhim);
+        themNhom("Ghi chú khác", khac);
+      } else {
+        themNhom(null, ds);
+      }
+    }
+
+    function themNhom(ten, ds) {
+      if (ten) {
+        const h = document.createElement("h2");
+        h.className = "ten-nhom";
+        h.textContent = ten;
+        vungGhiChu.append(h);
+      }
+      const luoi = document.createElement("div");
+      luoi.className = "luoi" + (duLieu.kieuXem === "danhSach" ? " dang-danh-sach" : "");
+      ds.forEach(g => luoi.append(taoThe(g)));
+      vungGhiChu.append(luoi);
+    }
+
+    // Tạo một thẻ ghi chú
+    function taoThe(g) {
+      const laRac = !!g.xoaLuc;
+      const the = document.createElement("div");
+      the.className = "the-gc" + (laRac ? " trong-rac" : "");
+      the.style.background = "var(--c" + g.mau + ")";
+
+      if (!laRac) {
+        the.tabIndex = 0;
+        the.setAttribute("role", "button");
+        the.setAttribute("aria-label", "Mở ghi chú " + (g.tieuDe || "không tiêu đề"));
+        the.onclick = () => moGhiChu(g.id);
+        the.onkeydown = e => { if (e.key === "Enter" && e.target === the) moGhiChu(g.id); };
+      }
+
+      if (g.tieuDe) {
+        const h = document.createElement("h3");
+        h.textContent = g.tieuDe;
+        the.append(h);
+      }
+
+      const xemTruoc = document.createElement("div");
+      xemTruoc.className = "xem-truoc van-ban";
+      xemTruoc.innerHTML = g.noiDung;  // đã được làm sạch ở hàm lamSach
+      // Bỏ các dòng trống ở cuối cho thẻ gọn gàng
+      while (xemTruoc.lastChild && !xemTruoc.lastChild.textContent.replace(/\u200B/g, "").trim()
+             && !(xemTruoc.lastChild.querySelector && (xemTruoc.lastChild.matches("img") || xemTruoc.lastChild.querySelector("img")))) {
+        xemTruoc.lastChild.remove();
+      }
+      const coChu = g.chuThuan.replace(/​/g, "").trim() || xemTruoc.querySelector("img");
+      if (!coChu && !g.tieuDe) { xemTruoc.textContent = "Ghi chú trống"; xemTruoc.classList.add("rong"); }
+      if (coChu) the.append(xemTruoc);
+      else if (!g.tieuDe) the.append(xemTruoc);
+
+      const chan = document.createElement("div");
+      chan.className = "chan-the";
+      g.nhan.forEach(n => {
+        const c = document.createElement("span");
+        c.className = "chip";
+        c.textContent = n;
+        chan.append(c);
+      });
+      const tg = document.createElement("span");
+      tg.textContent = laRac
+        ? "Còn " + Math.max(1, SO_NGAY_GIU_RAC - Math.floor((Date.now() - g.xoaLuc) / MOT_NGAY)) + " ngày trước khi xoá hẳn"
+        : "Sửa " + thoiGianTuongDoi(g.suaLuc);
+      chan.append(tg);
+      the.append(chan);
+
+      if (laRac) {
+        const hang = document.createElement("div");
+        hang.className = "hang-rac";
+        const khoiPhuc = document.createElement("button");
+        khoiPhuc.className = "nut-phu";
+        khoiPhuc.textContent = "↩ Khôi phục";
+        khoiPhuc.onclick = () => { g.xoaLuc = null; luuDuLieu(); veTatCa(); hienThongBao("Đã khôi phục ghi chú."); };
+        const xoaHan = document.createElement("button");
+        xoaHan.className = "nut-phu";
+        xoaHan.textContent = "Xoá vĩnh viễn";
+        xoaHan.onclick = () => xoaVinhVien(g.id);
+        hang.append(khoiPhuc, xoaHan);
+        the.append(hang);
+      } else {
+        const ghim = document.createElement("button");
+        ghim.className = "nut-ghim-the" + (g.ghim ? " da-ghim" : "");
+        ghim.textContent = "📌";
+        ghim.title = g.ghim ? "Bỏ ghim" : "Ghim lên đầu";
+        ghim.setAttribute("aria-label", ghim.title);
+        ghim.onclick = (e) => { e.stopPropagation(); g.ghim = !g.ghim; luuDuLieu(); veTatCa(); };
+        the.append(ghim);
+      }
+      return the;
+    }
+
+    // Lời nhắc khi không có ghi chú nào để hiện
+    function taoManTrong() {
+      const khung = document.createElement("div");
+      khung.className = "man-trong";
+      let icon = "📒", chu = "", coNut = false;
+      if (tuKhoa) { icon = "🔍"; chu = "Không tìm thấy ghi chú nào có “" + tuKhoa + "”. Thử từ khoá khác nhé."; }
+      else if (cheDoXem === "thungRac") { icon = "🗑️"; chu = "Thùng rác đang trống."; }
+      else if (cheDoXem === "ghim") { icon = "📌"; chu = "Chưa ghim ghi chú nào. Mở một ghi chú rồi bấm 📌 để ghim nó lên đầu."; }
+      else if (cheDoXem.startsWith("nhan:")) { icon = "🏷️"; chu = "Chưa có ghi chú nào gắn nhãn này."; coNut = true; }
+      else { chu = "Sổ còn trống. Viết ghi chú đầu tiên của bạn: một ý tưởng, một danh sách việc, hay một tờ giấy cần ký."; coNut = true; }
+
+      khung.innerHTML = '<div class="bieu-tuong" aria-hidden="true"></div><p></p>';
+      khung.children[0].textContent = icon;
+      khung.children[1].textContent = chu;
+      if (coNut) {
+        const b = document.createElement("button");
+        b.className = "nut-chinh";
+        b.textContent = "+ Viết ghi chú mới";
+        b.onclick = taoGhiChuMoi;
+        khung.append(b);
+      }
+      return khung;
+    }
+
+    function veTatCa() { veThanhBen(); veNoiDung(); }
+
+    /* =========================================================
+       7. TẠO, MỞ, LƯU, ĐÓNG VÀ XOÁ GHI CHÚ
+       ========================================================= */
+    function taoGhiChuMoi() {
+      if (cheDoXem === "thungRac") cheDoXem = "tatCa";
+      const g = chuanHoa({
+        id: Date.now(),
+        nhan: cheDoXem.startsWith("nhan:") ? [cheDoXem.slice(5)] : [],
+        ghim: cheDoXem === "ghim"
+      });
+      duLieu.ghiChu.push(g);
+      moGhiChu(g.id, true);
+    }
+
+    function moGhiChu(id, laMoi) {
+      const g = timGC(id);
+      if (!g) return;
+      idDangMo = id;
+      vungChon = null;
+      oTieuDe.value = g.tieuDe;
+      trinhSoan.innerHTML = g.noiDung;
+      veKhungSoan(g);
+      lopSoan.classList.add("mo");
+      document.body.classList.add("khoa-cuon");
+      if (laMoi) oTieuDe.focus();
+    }
+
+    // Cập nhật màu, ghim, nhãn, số chữ trong khung soạn
+    function veKhungSoan(g) {
+      hopSoan.style.background = "var(--c" + g.mau + ")";
+      $("nutGhimSoan").classList.toggle("da-ghim", g.ghim);
+      $("nutGhimSoan").setAttribute("aria-pressed", g.ghim);
+      $("nutGhimSoan").title = g.ghim ? "Bỏ ghim" : "Ghim lên đầu";
+
+      const bangMau = $("bangMau");
+      bangMau.innerHTML = "";
+      for (let i = 0; i < SO_MAU; i++) {
+        const b = document.createElement("button");
+        b.className = "cham-mau";
+        b.style.background = "var(--c" + i + ")";
+        b.title = "Màu " + TEN_MAU[i].toLowerCase();
+        b.setAttribute("aria-label", b.title);
+        b.setAttribute("aria-pressed", g.mau === i);
+        b.textContent = g.mau === i ? "✓" : "";
+        b.onclick = () => { g.mau = i; luuDuLieu(); veKhungSoan(g); };
+        bangMau.append(b);
+      }
+
+      const chips = $("chipNhanSoan");
+      chips.innerHTML = "";
+      duLieu.nhan.forEach(ten => {
+        const co = g.nhan.includes(ten);
+        const b = document.createElement("button");
+        b.className = "chip-nhan" + (co ? " co" : "");
+        b.textContent = (co ? "✓ " : "+ ") + ten;
+        b.setAttribute("aria-pressed", co);
+        b.onclick = () => {
+          g.nhan = co ? g.nhan.filter(n => n !== ten) : g.nhan.concat(ten);
+          luuDuLieu();
+          veKhungSoan(g);
+        };
+        chips.append(b);
+      });
+
+      capNhatThongTinSoan(g);
+    }
+
+    function capNhatThongTinSoan(g) {
+      const soChu = (g.chuThuan.replace(/​/g, "").match(/\S+/g) || []).length;
+      $("demChu").textContent = soChu + " chữ";
+      $("suaLuc").textContent = "Sửa lúc " + dinhDangNgayGio(g.suaLuc);
+    }
+
+    // Lưu ghi chú đang mở (chỉ cập nhật giờ sửa khi nội dung thật sự đổi)
+    function luuGhiChuDangMo() {
+      const g = timGC(idDangMo);
+      if (!g) return;
+      const noiDungMoi = trinhSoan.innerHTML;
+      if (g.tieuDe !== oTieuDe.value || g.noiDung !== noiDungMoi) {
+        g.tieuDe = oTieuDe.value;
+        g.noiDung = noiDungMoi;
+        g.chuThuan = trinhSoan.innerText || "";
+        g.suaLuc = Date.now();
+        luuDuLieu();
+      }
+      capNhatThongTinSoan(g);
+    }
+
+    // Tự lưu sau khi ngừng gõ 0,4 giây
+    let henGioLuu;
+    function luuSau() {
+      clearTimeout(henGioLuu);
+      henGioLuu = setTimeout(luuGhiChuDangMo, 400);
+    }
+
+    function dongGhiChu() {
+      if (idDangMo === null) return;
+      clearTimeout(henGioLuu);
+      luuGhiChuDangMo();
+      const g = timGC(idDangMo);
+      // Ghi chú hoàn toàn trống thì bỏ đi, không để rác
+      if (g && !g.tieuDe.trim() && !g.chuThuan.replace(/​/g, "").trim() && !/<img/i.test(g.noiDung)) {
+        duLieu.ghiChu = duLieu.ghiChu.filter(x => x !== g);
+        luuDuLieu();
+      }
+      idDangMo = null;
+      lopSoan.classList.remove("mo");
+      document.body.classList.remove("khoa-cuon");
+      veTatCa();
+    }
+
+    function chuyenVaoThungRac(id) {
+      const g = timGC(id);
+      if (!g) return;
+      g.xoaLuc = Date.now();
+      g.ghim = false;
+      luuDuLieu();
+      hienThongBao("Đã chuyển ghi chú vào thùng rác.", {
+        nhan: "Hoàn tác",
+        chay: () => { g.xoaLuc = null; luuDuLieu(); veTatCa(); }
+      });
+    }
+
+    async function xoaVinhVien(id) {
+      const dongY = await hoiChon("Xoá vĩnh viễn ghi chú này?", "Ghi chú sẽ biến mất hẳn và không lấy lại được.",
+        [{ nhan: "Huỷ", giaTri: false }, { nhan: "Xoá vĩnh viễn", giaTri: true, chinh: true, nguyHiem: true }]);
+      if (!dongY) return;
+      duLieu.ghiChu = duLieu.ghiChu.filter(g => g.id !== id);
+      luuDuLieu();
+      veTatCa();
+    }
+
+    $("nutDonRac").onclick = async () => {
+      const soRac = duLieu.ghiChu.filter(g => g.xoaLuc).length;
+      const dongY = await hoiChon("Dọn sạch thùng rác?", "Xoá vĩnh viễn " + soRac + " ghi chú trong thùng rác. Không lấy lại được.",
+        [{ nhan: "Huỷ", giaTri: false }, { nhan: "Dọn sạch", giaTri: true, chinh: true, nguyHiem: true }]);
+      if (!dongY) return;
+      duLieu.ghiChu = duLieu.ghiChu.filter(g => !g.xoaLuc);
+      luuDuLieu();
+      veTatCa();
+      hienThongBao("Đã dọn sạch thùng rác.");
+    };
+
+    // Các nút trong khung soạn
+    $("nutXong").onclick = dongGhiChu;
+    $("nutGhimSoan").onclick = () => {
+      const g = timGC(idDangMo);
+      g.ghim = !g.ghim;
+      luuDuLieu();
+      veKhungSoan(g);
+    };
+    $("nutXoaGC").onclick = () => {
+      const id = idDangMo;
+      luuGhiChuDangMo();
+      idDangMo = null;
+      lopSoan.classList.remove("mo");
+      document.body.classList.remove("khoa-cuon");
+      chuyenVaoThungRac(id);
+      veTatCa();
+    };
+    lopSoan.addEventListener("mousedown", e => { if (e.target === lopSoan) dongGhiChu(); });
+    oTieuDe.addEventListener("input", luuSau);
+    oTieuDe.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); trinhSoan.focus(); datConTro(trinhSoan); }
+    });
+
+    /* =========================================================
+       8. TRÌNH SOẠN THẢO: định dạng chữ, danh sách việc, ảnh
+       ========================================================= */
+    document.execCommand("defaultParagraphSeparator", false, "div");
+
+    // Nhớ vị trí con trỏ trong ghi chú (để chèn ảnh, chữ ký đúng chỗ)
+    let vungChon = null;
+    document.addEventListener("selectionchange", () => {
+      const s = getSelection();
+      if (s.rangeCount && trinhSoan.contains(s.anchorNode)) vungChon = s.getRangeAt(0).cloneRange();
+    });
+
+    function khoiPhucVungChon() {
+      trinhSoan.focus();
+      const s = getSelection();
+      if (vungChon && trinhSoan.contains(vungChon.startContainer)) {
+        s.removeAllRanges();
+        s.addRange(vungChon);
+      } else if (!s.rangeCount || !trinhSoan.contains(s.anchorNode)) {
+        datConTro(trinhSoan);
+      }
+    }
+
+    // Đặt con trỏ ở cuối một phần tử
+    function datConTro(el) {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      r.collapse(el.lastChild && el.lastChild.nodeName === "BR");
+      const s = getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    }
+
+    // Tìm "dòng" (khối con trực tiếp của khung soạn) đang chứa con trỏ
+    function khoiChua(node) {
+      while (node && node.parentNode !== trinhSoan) node = node.parentNode;
+      return node || null;
+    }
+
+    function taoDongTrong() {
+      const d = document.createElement("div");
+      d.innerHTML = "<br>";
+      return d;
+    }
+
+    // Một dòng việc cần làm: ô tích + chữ
+    function taoDongViec() {
+      const d = document.createElement("div");
+      d.className = "viec";
+      d.dataset.xong = "0";
+      const o = document.createElement("span");
+      o.className = "o-tich";
+      o.contentEditable = "false";
+      d.append(o, document.createTextNode("​"));
+      return d;
+    }
+
+    function chenDongViec() {
+      const s = getSelection();
+      const khoi = s.rangeCount ? khoiChua(s.anchorNode) : null;
+      let dong;
+      if (!khoi) {
+        dong = taoDongViec();
+        trinhSoan.append(dong);
+      } else if (khoi.nodeType === 1 && khoi.classList.contains("viec")) {
+        dong = taoDongViec();
+        khoi.after(dong);
+      } else if (khoi.nodeType === 3 || (khoi.tagName === "DIV" && !khoi.classList.contains("chu-ky") && !khoi.querySelector("img"))) {
+        // Biến dòng đang viết thành một việc cần làm
+        dong = document.createElement("div");
+        dong.className = "viec";
+        dong.dataset.xong = "0";
+        const o = document.createElement("span");
+        o.className = "o-tich";
+        o.contentEditable = "false";
+        khoi.before(dong);
+        dong.append(o);
+        if (khoi.nodeType === 3) dong.append(khoi);
+        else { dong.append(...khoi.childNodes); khoi.remove(); }
+        if (!dong.textContent.trim()) { dong.querySelectorAll("br").forEach(b => b.remove()); dong.append("​"); }
+      } else {
+        dong = taoDongViec();
+        khoi.after(dong);
+      }
+      datConTro(dong);
+    }
+
+    // Enter trong dòng việc: tạo việc mới. Enter ở việc trống: thoát danh sách.
+    trinhSoan.addEventListener("keydown", e => {
+      if (e.isComposing) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault(); luuGhiChuDangMo(); hienThongBao("Đã lưu."); return;
+      }
+      const s = getSelection();
+      if (!s.rangeCount) return;
+      const khoi = khoiChua(s.anchorNode);
+      if (!khoi || khoi.nodeType !== 1 || !khoi.classList.contains("viec")) return;
+      const rong = khoi.textContent.replace(/​/g, "").trim() === "";
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        if (rong) { const d = taoDongTrong(); khoi.replaceWith(d); datConTro(d); }
+        else { const moi = taoDongViec(); khoi.after(moi); datConTro(moi); }
+        luuSau();
+      } else if (e.key === "Backspace" && rong) {
+        e.preventDefault();
+        const d = taoDongTrong();
+        khoi.replaceWith(d);
+        datConTro(d);
+        luuSau();
+      }
+    });
+
+    // Bấm vào ô tích để đánh dấu xong / chưa xong
+    trinhSoan.addEventListener("mousedown", e => { if (e.target.closest(".o-tich")) e.preventDefault(); });
+    trinhSoan.addEventListener("click", e => {
+      const o = e.target.closest(".o-tich");
+      if (!o) return;
+      const viec = o.parentNode;
+      viec.dataset.xong = viec.dataset.xong === "1" ? "0" : "1";
+      luuSau();
+    });
+
+    trinhSoan.addEventListener("input", luuSau);
+
+    // Dán chữ: chỉ dán chữ thuần cho gọn gàng, không kéo theo định dạng lạ
+    trinhSoan.addEventListener("paste", e => {
+      const anh = [...(e.clipboardData.files || [])].filter(f => f.type.startsWith("image/"));
+      e.preventDefault();
+      if (anh.length) { anh.forEach(chenAnh); return; }
+      document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+    });
+
+    // Kéo thả ảnh vào ghi chú
+    trinhSoan.addEventListener("drop", e => {
+      const anh = [...e.dataTransfer.files].filter(f => f.type.startsWith("image/"));
+      if (anh.length) { e.preventDefault(); anh.forEach(chenAnh); }
+    });
+    // Thả file ra ngoài khung: không để trình duyệt mở file và rời khỏi trang
+    window.addEventListener("dragover", e => e.preventDefault());
+    window.addEventListener("drop", e => e.preventDefault());
+
+    // Thanh công cụ định dạng
+    document.querySelectorAll("[data-lenh]").forEach(nut => {
+      nut.addEventListener("mousedown", e => e.preventDefault()); // giữ con trỏ trong ghi chú
+      nut.addEventListener("click", () => thucHienLenh(nut.dataset.lenh));
+    });
+
+    function thucHienLenh(lenh) {
+      khoiPhucVungChon();
+      if (lenh === "dam") document.execCommand("bold");
+      else if (lenh === "nghieng") document.execCommand("italic");
+      else if (lenh === "gach") document.execCommand("underline");
+      else if (lenh === "tieuDe") {
+        const dangLaTieuDe = document.queryCommandValue("formatBlock").toLowerCase() === "h2";
+        document.execCommand("formatBlock", false, dangLaTieuDe ? "<div>" : "<h2>");
+      }
+      else if (lenh === "dauDong") document.execCommand("insertUnorderedList");
+      else if (lenh === "viec") chenDongViec();
+      else if (lenh === "anh") { $("chonAnh").click(); return; }
+      else if (lenh === "kyTen") { moKhungKy(); return; }
+      luuSau();
+    }
+
+    // Chèn một khối (ảnh, chữ ký) vào sau dòng đang có con trỏ
+    function chenKhoi(node) {
+      khoiPhucVungChon();
+      const s = getSelection();
+      const khoi = s.rangeCount ? khoiChua(s.anchorNode) : null;
+      if (khoi) khoi.after(node);
+      else trinhSoan.append(node);
+      const dongSau = taoDongTrong();
+      node.after(dongSau);
+      datConTro(dongSau);
+      luuGhiChuDangMo();
+    }
+
+    // Chèn ảnh: tự thu nhỏ còn tối đa 1000px để tiết kiệm bộ nhớ
+    $("chonAnh").addEventListener("change", () => {
+      [...$("chonAnh").files].forEach(chenAnh);
+      $("chonAnh").value = "";
+    });
+
+    function chenAnh(file) {
+      const doc = new FileReader();
+      doc.onload = () => {
+        const anh = new Image();
+        anh.onload = () => {
+          const tiLe = Math.min(1, 1000 / Math.max(anh.width, anh.height));
+          const c = document.createElement("canvas");
+          c.width = Math.round(anh.width * tiLe);
+          c.height = Math.round(anh.height * tiLe);
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(anh, 0, 0, c.width, c.height);
+          const img = document.createElement("img");
+          img.src = c.toDataURL("image/jpeg", 0.75);
+          img.alt = "";
+          chenKhoi(img);
+        };
+        anh.onerror = () => hienThongBao("Không đọc được ảnh này. Hãy thử ảnh JPG hoặc PNG.");
+        anh.src = doc.result;
+      };
+      doc.readAsDataURL(file);
+    }
+
+    /* =========================================================
+       9. KÝ TÊN BẰNG TAY (vẽ trên canvas)
+       ========================================================= */
+    let ctxKy = null, dangVe = false, daVe = false, diemCuoi = null;
+    let mauMuc = "#1E1B4B";
+
+    function moKhungKy() {
+      lopKy.classList.add("mo");
+      $("nutDungMau").hidden = !duLieu.chuKyMau;
+      if (duLieu.chuKyMau) $("anhMau").src = duLieu.chuKyMau;
+      $("luuMauKy").checked = !duLieu.chuKyMau;
+      // Đặt kích thước canvas theo màn hình (nét vẽ sắc nét trên màn hình độ phân giải cao)
+      requestAnimationFrame(() => {
+        const khung = canvasKy.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvasKy.width = Math.round(khung.width * dpr);
+        canvasKy.height = Math.round(khung.height * dpr);
+        ctxKy = canvasKy.getContext("2d");
+        ctxKy.scale(dpr, dpr);
+        ctxKy.lineCap = "round";
+        ctxKy.lineJoin = "round";
+        daVe = false;
+      });
+    }
+
+    function dongKhungKy() { lopKy.classList.remove("mo"); }
+
+    function viTri(e) {
+      const khung = canvasKy.getBoundingClientRect();
+      return { x: e.clientX - khung.left, y: e.clientY - khung.top };
+    }
+
+    canvasKy.addEventListener("pointerdown", e => {
+      if (!ctxKy) return;
+      dangVe = true;
+      canvasKy.setPointerCapture(e.pointerId);
+      diemCuoi = viTri(e);
+      // Chấm một điểm (khi chỉ chạm nhẹ)
+      ctxKy.fillStyle = mauMuc;
+      ctxKy.beginPath();
+      ctxKy.arc(diemCuoi.x, diemCuoi.y, $("doDay").value / 2, 0, Math.PI * 2);
+      ctxKy.fill();
+      daVe = true;
+    });
+
+    canvasKy.addEventListener("pointermove", e => {
+      if (!dangVe) return;
+      const p = viTri(e);
+      ctxKy.strokeStyle = mauMuc;
+      ctxKy.lineWidth = Number($("doDay").value);
+      ctxKy.beginPath();
+      ctxKy.moveTo(diemCuoi.x, diemCuoi.y);
+      ctxKy.lineTo(p.x, p.y);
+      ctxKy.stroke();
+      diemCuoi = p;
+    });
+
+    ["pointerup", "pointercancel", "pointerleave"].forEach(ten =>
+      canvasKy.addEventListener(ten, () => { dangVe = false; }));
+
+    function xoaKhungKy() {
+      if (!ctxKy) return;
+      ctxKy.save();
+      ctxKy.setTransform(1, 0, 0, 1, 0, 0);
+      ctxKy.clearRect(0, 0, canvasKy.width, canvasKy.height);
+      ctxKy.restore();
+      daVe = false;
+    }
+
+    // Cắt bỏ phần trắng thừa quanh chữ ký và thu nhỏ để lưu gọn
+    function catChuKy() {
+      const w = canvasKy.width, h = canvasKy.height;
+      const diem = canvasKy.getContext("2d").getImageData(0, 0, w, h).data;
+      let x0 = w, y0 = h, x1 = 0, y1 = 0;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (diem[(y * w + x) * 4 + 3] > 0) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x;
+            if (y < y0) y0 = y; if (y > y1) y1 = y;
+          }
+        }
+      }
+      const le = 12;
+      x0 = Math.max(0, x0 - le); y0 = Math.max(0, y0 - le);
+      x1 = Math.min(w - 1, x1 + le); y1 = Math.min(h - 1, y1 + le);
+      const rong = x1 - x0 + 1, cao = y1 - y0 + 1;
+      const tiLe = Math.min(1, 480 / rong);
+      const ra = document.createElement("canvas");
+      ra.width = Math.round(rong * tiLe);
+      ra.height = Math.round(cao * tiLe);
+      ra.getContext("2d").drawImage(canvasKy, x0, y0, rong, cao, 0, 0, ra.width, ra.height);
+      return ra.toDataURL("image/png");
+    }
+
+    // Chèn chữ ký vào ghi chú, kèm ngày giờ ký
+    function chenChuKy(anhChuKy) {
+      const khoi = document.createElement("div");
+      khoi.className = "chu-ky";
+      khoi.contentEditable = "false";
+      const img = document.createElement("img");
+      img.src = anhChuKy;
+      img.alt = "Chữ ký";
+      const nhan = document.createElement("span");
+      nhan.textContent = "Ký lúc " + dinhDangNgayGio(Date.now());
+      khoi.append(img, nhan);
+      dongKhungKy();
+      chenKhoi(khoi);
+      hienThongBao("Đã chèn chữ ký vào ghi chú.");
+    }
+
+    $("mauMuc").querySelectorAll("button").forEach(nut => {
+      nut.onclick = () => {
+        mauMuc = nut.dataset.mau;
+        $("mauMuc").querySelectorAll("button").forEach(b => b.classList.toggle("dang-chon", b === nut));
+      };
+    });
+    $("nutKyLai").onclick = xoaKhungKy;
+    $("nutDongKy").onclick = dongKhungKy;
+    lopKy.addEventListener("mousedown", e => { if (e.target === lopKy) dongKhungKy(); });
+    $("nutDungMau").onclick = () => chenChuKy(duLieu.chuKyMau);
+    $("nutChenKy").onclick = () => {
+      if (!daVe) { hienThongBao("Bạn chưa ký. Hãy ký vào khung trắng trước nhé."); return; }
+      const anhChuKy = catChuKy();
+      if ($("luuMauKy").checked) duLieu.chuKyMau = anhChuKy;
+      chenChuKy(anhChuKy);
+    };
+
+    /* =========================================================
+       10. SAO LƯU: XUẤT VÀ NHẬP FILE .json
+       ========================================================= */
+    function xuatDuLieu() {
+      if (idDangMo !== null) luuGhiChuDangMo();
+      const goi = Object.assign({ ungDung: "so-ghi-chu", phienBan: 1, xuatLuc: new Date().toISOString() }, duLieu);
+      const blob = new Blob([JSON.stringify(goi)], { type: "application/json" });
+      const n = new Date();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "so-ghi-chu-" + n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0") + ".json";
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      hienThongBao("Đã tải file sao lưu về máy. Hãy cất file này ở nơi an toàn.");
+    }
+
+    $("nutXuat").onclick = xuatDuLieu;
+    $("nutNhap").onclick = () => $("oNhapFile").click();
+
+    $("oNhapFile").addEventListener("change", async () => {
+      const file = $("oNhapFile").files[0];
+      $("oNhapFile").value = "";
+      if (!file) return;
+
+      let d;
+      try { d = JSON.parse(await file.text()); } catch (loi) { d = null; }
+      if (!d || !Array.isArray(d.ghiChu)) {
+        hienThongBao("File này không đọc được. Hãy chọn đúng file .json đã xuất từ Sổ ghi chú.");
+        return;
+      }
+
+      const chon = await hoiChon("Nhập dữ liệu",
+        "File có " + d.ghiChu.length + " ghi chú. Gộp chung với các ghi chú đang có, hay thay thế toàn bộ ghi chú hiện tại bằng file này?",
+        [{ nhan: "Huỷ", giaTri: null }, { nhan: "Thay thế toàn bộ", giaTri: "thay" }, { nhan: "Gộp chung", giaTri: "gop", chinh: true }]);
+      if (!chon) return;
+
+      const moi = d.ghiChu.filter(g => g && typeof g === "object").map(chuanHoa);
+      const nhanTrongFile = Array.isArray(d.nhan) ? d.nhan.filter(x => typeof x === "string") : [];
+
+      if (chon === "thay") {
+        duLieu.ghiChu = moi;
+        duLieu.nhan = nhanTrongFile;
+        if (typeof d.chuKyMau === "string" && d.chuKyMau.startsWith("data:image/")) duLieu.chuKyMau = d.chuKyMau;
+      } else {
+        const daCo = new Set(duLieu.ghiChu.map(g => g.id));
+        moi.forEach(g => { if (!daCo.has(g.id)) duLieu.ghiChu.push(g); });
+        nhanTrongFile.forEach(n => { if (!duLieu.nhan.includes(n)) duLieu.nhan.push(n); });
+      }
+      // Nhãn có trong ghi chú mà chưa có trong danh sách nhãn thì thêm vào
+      moi.forEach(g => g.nhan.forEach(n => { if (!duLieu.nhan.includes(n)) duLieu.nhan.push(n); }));
+
+      cheDoXem = "tatCa";
+      if (luuDuLieu()) hienThongBao("Đã nhập " + moi.length + " ghi chú.");
+      veTatCa();
+    });
+
+    /* =========================================================
+       11. NÚT TRÊN CÙNG, TÌM KIẾM VÀ PHÍM TẮT
+       ========================================================= */
+    $("nutMoi").onclick = taoGhiChuMoi;
+    $("nutNoi").onclick = taoGhiChuMoi;
+    $("nutCheDo").onclick = () => { duLieu.cheDo = duLieu.cheDo === "toi" ? "sang" : "toi"; apDungCheDo(); luuDuLieu(); };
+    $("nutKieuXem").onclick = () => { duLieu.kieuXem = duLieu.kieuXem === "luoi" ? "danhSach" : "luoi"; apDungKieuXem(); luuDuLieu(); veNoiDung(); };
+    oTim.addEventListener("input", () => { tuKhoa = oTim.value.trim(); veNoiDung(); });
+
+    document.addEventListener("keydown", e => {
+      // Esc: đóng hộp đang mở trên cùng
+      if (e.key === "Escape") {
+        if (dongHopXacNhan) dongHopXacNhan();
+        else if (lopKy.classList.contains("mo")) dongKhungKy();
+        else if (idDangMo !== null) dongGhiChu();
+        else if (thanhBen.classList.contains("mo")) dongThanhBen();
+        else if (document.activeElement === oTim && oTim.value) { oTim.value = ""; tuKhoa = ""; veNoiDung(); }
+        return;
+      }
+      const coHopMo = document.querySelector(".lop-phu.mo");
+      const dangGo = e.target.closest && e.target.closest("input, textarea, [contenteditable='true']");
+      const phimCtrl = e.ctrlKey || e.metaKey;
+
+      // Ctrl+F: tìm kiếm
+      if (phimCtrl && e.key.toLowerCase() === "f" && !coHopMo) {
+        e.preventDefault(); oTim.focus(); oTim.select();
+      }
+      // Ctrl+N: ghi chú mới (một số trình duyệt giữ phím này để mở cửa sổ mới)
+      if (phimCtrl && e.key.toLowerCase() === "n" && !coHopMo) {
+        e.preventDefault(); taoGhiChuMoi();
+      }
+      // Phím N (khi không đang gõ chữ): ghi chú mới
+      if (!phimCtrl && !e.altKey && !dangGo && !coHopMo && e.key.toLowerCase() === "n") {
+        e.preventDefault(); taoGhiChuMoi();
+      }
+    });
+
+    // Lưu ngay khi tắt hoặc chuyển tab, để không mất chữ vừa gõ
+    window.addEventListener("pagehide", () => { if (idDangMo !== null) luuGhiChuDangMo(); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && idDangMo !== null) luuGhiChuDangMo();
+    });
+
+    /* =========================================================
+       12. KHỞI ĐỘNG
+       ========================================================= */
+    apDungCheDo();
+    apDungKieuXem();
+    luuDuLieu();   // lưu lại sau khi dọn thùng rác, và cập nhật thanh bộ nhớ
+    veTatCa();
+  </script>
+</body>
+</html>
